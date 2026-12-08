@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.0
+
+- Updated compatibility for QShop 2.0.0 and QShop Sell Box 2.0.0 (`[2.0.0,3.0)`).
+- 适配 QShop 2.0.0 与 QShop Sell Box 2.0.0（依赖范围更新为 `[2.0.0,3.0)`）。
+
 ## 1.2.1
 
 - Sell Upgrade can now be bound to a player by sneak-right-clicking the upgrade item.
