@@ -9,3 +9,5 @@ idea/
 *.iws
 hs_err_pid*.log
 replay_pid*.log
+/neoforge-1.21.1/
+/neoforge-1.26.1.2/

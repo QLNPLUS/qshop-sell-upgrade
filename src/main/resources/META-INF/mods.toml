@@ -29,14 +29,14 @@ side="BOTH"
 [[dependencies.qshop_sell_upgrade]]
 modId="qshop"
 mandatory=true
-versionRange="[1.1.0,2.0)"
+versionRange="[2.0.0,3.0)"
 ordering="AFTER"
 side="BOTH"
 
 [[dependencies.qshop_sell_upgrade]]
 modId="qshop_sellbox"
 mandatory=true
-versionRange="[1.0.0,2.0)"
+versionRange="[2.0.0,3.0)"
 ordering="AFTER"
 side="BOTH"
 
