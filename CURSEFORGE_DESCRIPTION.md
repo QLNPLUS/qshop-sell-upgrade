@@ -8,8 +8,9 @@ When Sophisticated Backpacks picks up an item, the mod checks the price rules pr
 
 - Automatically sells picked-up items with a valid price.
 - Supports whitelist and blacklist modes.
-- Sell Upgrade provides a 3x3 filter grid.
-- Advanced Sell Upgrade provides a 4x4 filter grid with 16 slots.
+- Sell Upgrade provides a 3x5 filter grid with 15 slots.
+- Advanced Sell Upgrade provides a 4x7 filter grid with 28 slots.
+- Basic and Advanced Sell Upgrade share one per-backpack limit, so only one of them can be installed in the same backpack.
 - Both upgrades are listed in the Sophisticated Backpacks creative tab.
 - Separate branches for Forge 1.20.1, NeoForge 1.21.1, and NeoForge 26.1.2.
 
