@@ -10,6 +10,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.IUpgradeCountLimitConfig;
+import net.p3pp3rf1y.sophisticatedcore.upgrades.UpgradeGroup;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.UpgradeItemBase;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.UpgradeType;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.IUpgradeItem.UpgradeConflictDefinition;
@@ -19,8 +20,10 @@ import java.util.List;
 import java.util.UUID;
 
 public class SellUpgradeItem extends UpgradeItemBase<SellUpgradeWrapper> {
-    public static final int FILTER_SLOTS = 9;
+    public static final int FILTER_SLOTS = 15;
     public static final UpgradeType<SellUpgradeWrapper> TYPE = new UpgradeType<>(SellUpgradeWrapper::new);
+    public static final UpgradeGroup UPGRADE_GROUP =
+            new UpgradeGroup("sell_upgrade", "gui.qshop_sell_upgrade.upgrades.sell_group");
     private static final String BOUND_UUID_KEY = "qshop_sell_upgrade_bound_player_uuid";
     private static final String BOUND_NAME_KEY = "qshop_sell_upgrade_bound_player_name";
 
@@ -31,8 +34,8 @@ public class SellUpgradeItem extends UpgradeItemBase<SellUpgradeWrapper> {
         }
 
         @Override
-        public int getMaxUpgradesInGroupPerStorage(String storageType, net.p3pp3rf1y.sophisticatedcore.upgrades.UpgradeGroup upgradeGroup) {
-            return Integer.MAX_VALUE;
+        public int getMaxUpgradesInGroupPerStorage(String storageType, UpgradeGroup upgradeGroup) {
+            return 1;
         }
     };
 
@@ -47,6 +50,11 @@ public class SellUpgradeItem extends UpgradeItemBase<SellUpgradeWrapper> {
     @Override
     public UpgradeType<SellUpgradeWrapper> getType() {
         return TYPE;
+    }
+
+    @Override
+    public UpgradeGroup getUpgradeGroup() {
+        return UPGRADE_GROUP;
     }
 
     @Override
