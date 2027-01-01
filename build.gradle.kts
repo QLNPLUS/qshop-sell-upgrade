@@ -9,7 +9,7 @@ val modId = property("mod.id").toString()
 val modVersion = property("mod.version").toString()
 
 group = property("mod.group").toString()
-version = "$modVersion+$mcVersion"
+version = modVersion
 base.archivesName.set("$modId-$loader-$mcVersion")
 
 stonecutter {

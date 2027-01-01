@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.3.0
+
+- Unified Forge 1.20.1, NeoForge 1.21.1 and NeoForge 26.1.2 into a single Stonecutter source tree, so all three versions are released together from one branch.
+- Performance: optional Confluence mod detection, bound player lookup and contents filter matching are now cached instead of being recomputed on every sale attempt.
+- 将 Forge 1.20.1、NeoForge 1.21.1 与 NeoForge 26.1.2 统一到同一个 Stonecutter 源码树，三个版本从同一分支统一发布。
+- 性能优化：可选 Confluence 模组检测、绑定玩家解析与筛选匹配结果已改为缓存，不再每次尝试出售都重复计算。
+
 ## 2.1.0
 
 - Sell Upgrade filter grid expanded from 3x3 (9 slots) to 3x5 (15 slots); Advanced Sell Upgrade from 4x4 (16 slots) to 4x7 (28 slots).

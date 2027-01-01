@@ -10,7 +10,7 @@ val modId = property("mod.id").toString()
 val modVersion = property("mod.version").toString()
 
 group = property("mod.group").toString()
-version = "$modVersion+$minecraftVersion"
+version = modVersion
 base.archivesName.set("$modId-neoforge-$minecraftVersion")
 
 stonecutter {
