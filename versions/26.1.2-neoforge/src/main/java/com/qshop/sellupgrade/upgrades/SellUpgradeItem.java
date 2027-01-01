@@ -105,13 +105,10 @@ public class SellUpgradeItem extends UpgradeItemBase<SellUpgradeWrapper> {
 
     public static @Nullable BoundPlayer getBoundPlayer(ItemStack stack) {
         CustomData data = stack.get(DataComponents.CUSTOM_DATA);
-        if (data == null) {
+        if (data == null || !data.contains(BOUND_UUID_KEY)) {
             return null;
         }
         CompoundTag tag = data.copyTag();
-        if (!tag.contains(BOUND_UUID_KEY)) {
-            return null;
-        }
         try {
             UUID uuid = UUID.fromString(tag.getString(BOUND_UUID_KEY).orElse(""));
             return new BoundPlayer(uuid, tag.getString(BOUND_NAME_KEY).orElse(""));

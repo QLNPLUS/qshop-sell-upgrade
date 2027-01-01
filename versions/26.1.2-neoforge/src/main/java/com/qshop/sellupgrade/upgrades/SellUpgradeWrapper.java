@@ -6,9 +6,11 @@ import com.qshop.sellbox.PriceQuote;
 import com.qshop.sellupgrade.QShopSellUpgradeMod;
 import com.qshop.sellupgrade.compat.ConfluenceCurrencyCombatCompat;
 import com.qshop.sellupgrade.events.PickupContext;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import net.neoforged.neoforge.transfer.item.ItemResource;
@@ -18,6 +20,7 @@ import net.p3pp3rf1y.sophisticatedcore.init.ModCoreDataComponents;
 import net.p3pp3rf1y.sophisticatedcore.inventory.InventoryHandler;
 import net.p3pp3rf1y.sophisticatedcore.settings.memory.MemorySettingsCategory;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.ContentsFilterLogic;
+import net.p3pp3rf1y.sophisticatedcore.upgrades.ContentsFilterType;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.IContentsFilteredUpgrade;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.IInsertResponseUpgrade;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.IPickupResponseUpgrade;
@@ -30,8 +33,14 @@ import java.util.function.Consumer;
 public final class SellUpgradeWrapper extends UpgradeWrapperBase<SellUpgradeWrapper, SellUpgradeItem>
         implements IPickupResponseUpgrade, IInsertResponseUpgrade, IContentsFilteredUpgrade {
     private static final double EPSILON = 1.0E-9D;
+    private static final int FILTER_CACHE_SIZE = 4;
 
     private final ContentsFilterLogic filterLogic;
+    private final ItemResource[] filterCacheResources = new ItemResource[FILTER_CACHE_SIZE];
+    private final boolean[] filterCacheMatches = new boolean[FILTER_CACHE_SIZE];
+    private int filterCacheCursor;
+    private CustomData boundPlayerSource;
+    private @Nullable SellUpgradeItem.BoundPlayer boundPlayer;
 
     public SellUpgradeWrapper(IStorageWrapper storageWrapper, ItemStack upgrade, Consumer<ItemStack> upgradeSaveHandler) {
         super(storageWrapper, upgrade, upgradeSaveHandler);
@@ -70,7 +79,7 @@ public final class SellUpgradeWrapper extends UpgradeWrapperBase<SellUpgradeWrap
      */
     public int trySell(ItemResource resource, int amount, @Nullable ServerPlayer fallbackPlayer) {
         if (!isEnabled() || resource.isEmpty() || amount <= 0
-                || !filterLogic.matchesFilter(resource)) {
+                || !matchesFilter(resource)) {
             return 0;
         }
         return sellStack(resource.toStack(amount), fallbackPlayer, amount);
@@ -83,7 +92,7 @@ public final class SellUpgradeWrapper extends UpgradeWrapperBase<SellUpgradeWrap
      */
     public boolean trySell(ItemStack stack, @Nullable ServerPlayer fallbackPlayer) {
         if (!isEnabled() || stack.isEmpty() || stack.getMaxStackSize() <= 0
-                || !filterLogic.matchesFilter(stack)) {
+                || !matchesFilter(stack)) {
             return false;
         }
         return sellStack(stack, fallbackPlayer, stack.getCount()) > 0;
@@ -122,13 +131,75 @@ public final class SellUpgradeWrapper extends UpgradeWrapperBase<SellUpgradeWrap
             return null;
         }
 
-        SellUpgradeItem.BoundPlayer bound = SellUpgradeItem.getBoundPlayer(upgrade);
+        SellUpgradeItem.BoundPlayer bound = resolveBoundPlayer();
         if (bound != null) {
             return new SellTarget(server, bound.uuid());
         }
 
         ServerPlayer player = fallbackPlayer == null ? PickupContext.currentPlayer() : fallbackPlayer;
         return player == null ? null : new SellTarget(server, player.getUUID());
+    }
+
+    /**
+     * The bound player only changes when the upgrade's custom data changes, so the parsed value is reused while the
+     * custom data instance stays the same instead of copying and parsing it again for every sale attempt.
+     */
+    private @Nullable SellUpgradeItem.BoundPlayer resolveBoundPlayer() {
+        CustomData source = upgrade.get(DataComponents.CUSTOM_DATA);
+        if (source == boundPlayerSource) {
+            return boundPlayer;
+        }
+        boundPlayer = SellUpgradeItem.getBoundPlayer(upgrade);
+        boundPlayerSource = source;
+        return boundPlayer;
+    }
+
+    /**
+     * Filter matching is repeated for every pickup and insert attempt. Cache the outcome per item type (item and
+     * components) and clear it whenever the filter changes. The storage-backed filter mode depends on the current
+     * backpack contents, so it always matches directly.
+     */
+    private boolean matchesFilter(ItemResource resource) {
+        if (filterLogic.getFilterType() == ContentsFilterType.STORAGE) {
+            return filterLogic.matchesFilter(resource);
+        }
+        for (int i = 0; i < FILTER_CACHE_SIZE; i++) {
+            ItemResource cached = filterCacheResources[i];
+            if (cached != null && cached.equals(resource)) {
+                return filterCacheMatches[i];
+            }
+        }
+        return storeFilterMatch(resource, filterLogic.matchesFilter(resource));
+    }
+
+    private boolean matchesFilter(ItemStack stack) {
+        if (filterLogic.getFilterType() == ContentsFilterType.STORAGE) {
+            return filterLogic.matchesFilter(stack);
+        }
+        ItemResource key = ItemResource.of(stack);
+        for (int i = 0; i < FILTER_CACHE_SIZE; i++) {
+            ItemResource cached = filterCacheResources[i];
+            if (cached != null && cached.equals(key)) {
+                return filterCacheMatches[i];
+            }
+        }
+        return storeFilterMatch(key, filterLogic.matchesFilter(stack));
+    }
+
+    private boolean storeFilterMatch(ItemResource key, boolean matches) {
+        int slot = filterCacheCursor;
+        filterCacheCursor = (slot + 1) % FILTER_CACHE_SIZE;
+        filterCacheResources[slot] = key;
+        filterCacheMatches[slot] = matches;
+        return matches;
+    }
+
+    @Override
+    protected void save() {
+        for (int i = 0; i < FILTER_CACHE_SIZE; i++) {
+            filterCacheResources[i] = null;
+        }
+        super.save();
     }
 
     @Override

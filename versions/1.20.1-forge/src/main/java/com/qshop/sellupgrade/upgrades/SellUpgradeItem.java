@@ -24,7 +24,7 @@ public class SellUpgradeItem extends UpgradeItemBase<SellUpgradeWrapper> {
     public static final UpgradeType<SellUpgradeWrapper> TYPE = new UpgradeType<>(SellUpgradeWrapper::new);
     public static final UpgradeGroup UPGRADE_GROUP =
             new UpgradeGroup("sell_upgrade", "gui.qshop_sell_upgrade.upgrades.sell_group");
-    private static final String BOUND_UUID_KEY = "qshop_sell_upgrade_bound_player_uuid";
+    static final String BOUND_UUID_KEY = "qshop_sell_upgrade_bound_player_uuid";
     private static final String BOUND_NAME_KEY = "qshop_sell_upgrade_bound_player_name";
 
     private static final IUpgradeCountLimitConfig LIMIT_CONFIG = new IUpgradeCountLimitConfig() {

@@ -6,9 +6,11 @@ import com.qshop.sellbox.PriceQuote;
 import com.qshop.sellupgrade.QShopSellUpgradeMod;
 import com.qshop.sellupgrade.compat.ConfluenceCurrencyCombatCompat;
 import com.qshop.sellupgrade.events.PickupContext;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
@@ -16,6 +18,7 @@ import net.p3pp3rf1y.sophisticatedcore.init.ModCoreDataComponents;
 import net.p3pp3rf1y.sophisticatedcore.inventory.InventoryHandler;
 import net.p3pp3rf1y.sophisticatedcore.settings.memory.MemorySettingsCategory;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.ContentsFilterLogic;
+import net.p3pp3rf1y.sophisticatedcore.upgrades.ContentsFilterType;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.IContentsFilteredUpgrade;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.IInsertResponseUpgrade;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.IPickupResponseUpgrade;
@@ -28,8 +31,14 @@ import java.util.function.Consumer;
 public final class SellUpgradeWrapper extends UpgradeWrapperBase<SellUpgradeWrapper, SellUpgradeItem>
         implements IPickupResponseUpgrade, IInsertResponseUpgrade, IContentsFilteredUpgrade {
     private static final double EPSILON = 1.0E-9D;
+    private static final int FILTER_CACHE_SIZE = 4;
 
     private final ContentsFilterLogic filterLogic;
+    private final ItemStack[] filterCacheStacks = new ItemStack[FILTER_CACHE_SIZE];
+    private final boolean[] filterCacheMatches = new boolean[FILTER_CACHE_SIZE];
+    private int filterCacheCursor;
+    private CustomData boundPlayerSource;
+    private @Nullable SellUpgradeItem.BoundPlayer boundPlayer;
 
     public SellUpgradeWrapper(IStorageWrapper storageWrapper, ItemStack upgrade, Consumer<ItemStack> upgradeSaveHandler) {
         super(storageWrapper, upgrade, upgradeSaveHandler);
@@ -68,7 +77,7 @@ public final class SellUpgradeWrapper extends UpgradeWrapperBase<SellUpgradeWrap
      */
     public ItemStack trySell(ItemStack stack, @Nullable ServerPlayer fallbackPlayer, boolean simulate) {
         if (!isEnabled() || stack.isEmpty() || stack.getMaxStackSize() <= 0
-                || !filterLogic.matchesFilter(stack)) {
+                || !matchesFilter(stack)) {
             return stack;
         }
 
@@ -109,13 +118,58 @@ public final class SellUpgradeWrapper extends UpgradeWrapperBase<SellUpgradeWrap
             return null;
         }
 
-        SellUpgradeItem.BoundPlayer bound = SellUpgradeItem.getBoundPlayer(upgrade);
+        SellUpgradeItem.BoundPlayer bound = resolveBoundPlayer();
         if (bound != null) {
             return new SellTarget(server, bound.uuid());
         }
 
         ServerPlayer player = fallbackPlayer == null ? PickupContext.currentPlayer() : fallbackPlayer;
         return player == null ? null : new SellTarget(server, player.getUUID());
+    }
+
+    /**
+     * The bound player only changes when the upgrade's custom data changes, so the parsed value is reused while the
+     * custom data instance stays the same instead of reading it again for every sale attempt.
+     */
+    private @Nullable SellUpgradeItem.BoundPlayer resolveBoundPlayer() {
+        CustomData source = upgrade.get(DataComponents.CUSTOM_DATA);
+        if (source == boundPlayerSource) {
+            return boundPlayer;
+        }
+        boundPlayer = SellUpgradeItem.getBoundPlayer(upgrade);
+        boundPlayerSource = source;
+        return boundPlayer;
+    }
+
+    /**
+     * Filter matching is repeated for every pickup and insert attempt. Cache the outcome per item type (item and
+     * components) and clear it whenever the filter changes. The storage-backed filter mode depends on the current
+     * backpack contents, so it always matches directly.
+     */
+    private boolean matchesFilter(ItemStack stack) {
+        if (filterLogic.getFilterType() == ContentsFilterType.STORAGE) {
+            return filterLogic.matchesFilter(stack);
+        }
+        for (int i = 0; i < FILTER_CACHE_SIZE; i++) {
+            ItemStack cached = filterCacheStacks[i];
+            if (cached != null && ItemStack.isSameItemSameComponents(cached, stack)) {
+                return filterCacheMatches[i];
+            }
+        }
+        boolean matches = filterLogic.matchesFilter(stack);
+        int slot = filterCacheCursor;
+        filterCacheCursor = (slot + 1) % FILTER_CACHE_SIZE;
+        filterCacheStacks[slot] = stack.copyWithCount(1);
+        filterCacheMatches[slot] = matches;
+        return matches;
+    }
+
+    @Override
+    protected void save() {
+        for (int i = 0; i < FILTER_CACHE_SIZE; i++) {
+            filterCacheStacks[i] = null;
+        }
+        super.save();
     }
 
     @Override
