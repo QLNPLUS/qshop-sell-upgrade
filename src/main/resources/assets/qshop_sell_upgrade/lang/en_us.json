@@ -7,5 +7,6 @@
   "gui.qshop_sell_upgrade.upgrades.sell.tooltip": "Choose which priced items are sold.",
   "gui.qshop_sell_upgrade.upgrades.advanced_sell": "Advanced Sell",
   "gui.qshop_sell_upgrade.upgrades.advanced_sell.tooltip": "Choose which priced items are sold with more filter slots.",
+  "gui.qshop_sell_upgrade.upgrades.sell_group": "Sell Upgrade",
   "gui.sophisticatedcore.upgrades.buttons.match_backpack_contents": "Match backpack contents"
 }
