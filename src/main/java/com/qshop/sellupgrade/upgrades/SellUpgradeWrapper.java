@@ -3,26 +3,32 @@ package com.qshop.sellupgrade.upgrades;
 import com.qshop.api.CurrencyService;
 import com.qshop.api.QShopAddonApi;
 import com.qshop.sellbox.PriceQuote;
-import com.qshop.sellbox.SellBoxPrices;
 import com.qshop.sellupgrade.QShopSellUpgradeMod;
+import com.qshop.sellupgrade.compat.ConfluenceCurrencyCombatCompat;
 import com.qshop.sellupgrade.events.PickupContext;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
 import net.p3pp3rf1y.sophisticatedcore.init.ModCoreDataComponents;
+import net.p3pp3rf1y.sophisticatedcore.inventory.InventoryHandler;
 import net.p3pp3rf1y.sophisticatedcore.settings.memory.MemorySettingsCategory;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.ContentsFilterLogic;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.IContentsFilteredUpgrade;
+import net.p3pp3rf1y.sophisticatedcore.upgrades.IInsertResponseUpgrade;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.IPickupResponseUpgrade;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.UpgradeWrapperBase;
 
+import javax.annotation.Nullable;
+import java.util.UUID;
 import java.util.function.Consumer;
 
 public final class SellUpgradeWrapper extends UpgradeWrapperBase<SellUpgradeWrapper, SellUpgradeItem>
-        implements IPickupResponseUpgrade, IContentsFilteredUpgrade {
+        implements IPickupResponseUpgrade, IInsertResponseUpgrade, IContentsFilteredUpgrade {
     private static final double EPSILON = 1.0E-9D;
 
     private final ContentsFilterLogic filterLogic;
@@ -40,18 +46,56 @@ public final class SellUpgradeWrapper extends UpgradeWrapperBase<SellUpgradeWrap
 
     @Override
     public int pickup(Level world, ItemResource resource, int amount, TransactionContext transaction) {
-        if (!isEnabled() || world.isClientSide() || resource.isEmpty() || amount <= 0
+        if (world.isClientSide()) {
+            return 0;
+        }
+        return trySell(resource, amount, PickupContext.currentPlayer());
+    }
+
+    @Override
+    public int onBeforeInsert(InventoryHandler inventoryHandler, ItemResource resource, int amount) {
+        return trySell(resource, amount, PickupContext.currentPlayer());
+    }
+
+    @Override
+    public int onBeforeInsert(InventoryHandler inventoryHandler, int slot, ItemResource resource, int amount) {
+        return trySell(resource, amount, PickupContext.currentPlayer());
+    }
+
+    /**
+     * Attempts to sell the given resource amount. The recipient is resolved in this order: the player bound to this
+     * upgrade, the supplied fallback player, then the current pickup context.
+     *
+     * @return the amount that was sold, or 0 when nothing was sold
+     */
+    public int trySell(ItemResource resource, int amount, @Nullable ServerPlayer fallbackPlayer) {
+        if (!isEnabled() || resource.isEmpty() || amount <= 0
                 || !filterLogic.matchesFilter(resource)) {
             return 0;
         }
+        return sellStack(resource.toStack(amount), fallbackPlayer, amount);
+    }
 
-        ServerPlayer player = PickupContext.currentPlayer();
-        if (player == null || player.level() != world) {
+    /**
+     * Attempts to sell the full given stack (used by the magnet upgrade hook).
+     *
+     * @return {@code true} when the stack was sold
+     */
+    public boolean trySell(ItemStack stack, @Nullable ServerPlayer fallbackPlayer) {
+        if (!isEnabled() || stack.isEmpty() || stack.getMaxStackSize() <= 0
+                || !filterLogic.matchesFilter(stack)) {
+            return false;
+        }
+        return sellStack(stack, fallbackPlayer, stack.getCount()) > 0;
+    }
+
+    private int sellStack(ItemStack stack, @Nullable ServerPlayer fallbackPlayer, int amount) {
+        SellTarget target = resolveTarget(fallbackPlayer);
+        if (target == null) {
             return 0;
         }
 
-        ItemStack stack = resource.toStack(amount);
-        PriceQuote quote = SellBoxPrices.resolve(stack);
+        PriceQuote quote = ConfluenceCurrencyCombatCompat.resolve(stack);
         if (quote == null || quote.currency() == null || quote.currency().isBlank()
                 || !Double.isFinite(quote.price()) || quote.price() <= 0) {
             return 0;
@@ -63,18 +107,35 @@ public final class SellUpgradeWrapper extends UpgradeWrapperBase<SellUpgradeWrap
         }
 
         CurrencyService currency = QShopAddonApi.currency();
-        double before = currency.getBalance(player, quote.currency());
-        double after = currency.deposit(player, quote.currency(), total,
+        double before = currency.getBalance(target.server(), target.playerId(), quote.currency());
+        double after = currency.deposit(target.server(), target.playerId(), quote.currency(), total,
                 QShopSellUpgradeMod.AUTO_SELL_SOURCE, null);
         if (!Double.isFinite(after) || after + EPSILON < before + total) {
             return 0;
         }
-
         return amount;
+    }
+
+    private @Nullable SellTarget resolveTarget(@Nullable ServerPlayer fallbackPlayer) {
+        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+        if (server == null || !server.isSameThread()) {
+            return null;
+        }
+
+        SellUpgradeItem.BoundPlayer bound = SellUpgradeItem.getBoundPlayer(upgrade);
+        if (bound != null) {
+            return new SellTarget(server, bound.uuid());
+        }
+
+        ServerPlayer player = fallbackPlayer == null ? PickupContext.currentPlayer() : fallbackPlayer;
+        return player == null ? null : new SellTarget(server, player.getUUID());
     }
 
     @Override
     public ContentsFilterLogic getFilterLogic() {
         return filterLogic;
+    }
+
+    private record SellTarget(MinecraftServer server, UUID playerId) {
     }
 }

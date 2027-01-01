@@ -12,6 +12,9 @@ description='''
 ${mod_description}
 '''
 
+[[mixins]]
+config="qshop_sell_upgrade.mixins.json"
+
 [[dependencies.${mod_id}]]
 modId="neoforge"
 mandatory=true
@@ -37,6 +40,20 @@ side="BOTH"
 modId="qshop_sellbox"
 mandatory=true
 versionRange="${sellbox_version_range}"
+ordering="AFTER"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="confluence"
+type="optional"
+versionRange="[1.2.0,)"
+ordering="AFTER"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="qshop_confluence"
+type="optional"
+versionRange="[1.0.0,)"
 ordering="AFTER"
 side="BOTH"
 
