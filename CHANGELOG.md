@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.2.0
+
+- Ported the remaining features to the NeoForge 26.1.2 branch: binding upgrades to a player, selling items inserted by hoppers/pipes/manual insertion, selling items pulled in by the magnet upgrade, and selling picked-up items independent of upgrade slot order.
+- Updated compatibility to QShop 2.x and QShop Sell Box 2.x.
+- 将剩余功能移植到 NeoForge 26.1.2 分支：绑定玩家、出售插入的物品（漏斗/管道/手动插入）、出售磁铁升级吸入的物品，以及与升级槽顺序无关的拾取出售。
+- 适配 QShop 2.x 与 QShop Sell Box 2.x。
+
 ## 2.1.0
 
 - Sell Upgrade filter grid expanded from 3x3 (9 slots) to 3x5 (15 slots); Advanced Sell Upgrade from 4x4 (16 slots) to 4x7 (28 slots).
