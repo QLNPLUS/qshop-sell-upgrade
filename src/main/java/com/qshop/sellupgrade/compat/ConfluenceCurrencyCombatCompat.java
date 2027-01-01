@@ -4,7 +4,11 @@ import com.mojang.logging.LogUtils;
 import com.qshop.sellbox.PriceQuote;
 import com.qshop.sellbox.SellBoxPrices;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.fml.ModList;
+//? if forge {
+/*import net.minecraftforge.fml.ModList;
+*///?} else {
+import net.neoforged.fml.ModList;
+//?}
 import org.slf4j.Logger;
 
 import java.lang.reflect.InvocationTargetException;
@@ -21,6 +25,7 @@ public final class ConfluenceCurrencyCombatCompat {
     private static volatile Method resolveForSale;
     private static volatile boolean resolverLookupComplete;
     private static volatile boolean failureLogged;
+    private static volatile Boolean optionalModsLoaded;
 
     private ConfluenceCurrencyCombatCompat() {
     }
@@ -34,8 +39,7 @@ public final class ConfluenceCurrencyCombatCompat {
             return null;
         }
 
-        if (!ModList.get().isLoaded(CONFLUENCE_MOD_ID)
-                || !ModList.get().isLoaded(BRIDGE_MOD_ID)) {
+        if (!optionalModsLoaded()) {
             return SellBoxPrices.resolve(stack);
         }
 
@@ -55,6 +59,20 @@ public final class ConfluenceCurrencyCombatCompat {
             logFailure(exception);
         }
         return null;
+    }
+
+    /**
+     * The mod list never changes while the game is running, so the optional-mod lookup is resolved once
+     * instead of on every price query.
+     */
+    private static boolean optionalModsLoaded() {
+        Boolean loaded = optionalModsLoaded;
+        if (loaded == null) {
+            loaded = ModList.get().isLoaded(CONFLUENCE_MOD_ID)
+                    && ModList.get().isLoaded(BRIDGE_MOD_ID);
+            optionalModsLoaded = loaded;
+        }
+        return loaded;
     }
 
     private static Method getResolver() {
